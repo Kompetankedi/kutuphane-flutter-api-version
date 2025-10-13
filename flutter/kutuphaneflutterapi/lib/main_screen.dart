@@ -15,11 +15,43 @@ class MainScreen extends StatefulWidget {
 }
 
 class _MainScreenState extends State<MainScreen> {
+  bool _isConnected = false;
+  bool _isCheckingConnection = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkServerConnection();
+  }
+
+  // Sunucu bağlantısını kontrol et
+  Future<void> _checkServerConnection() async {
+    setState(() {
+      _isCheckingConnection = true;
+    });
+
+    try {
+      // Dedicated test endpoint kullan
+      final isConnected = await widget.apiService.testConnection();
+      if (mounted) {
+        setState(() {
+          _isConnected = isConnected;
+          _isCheckingConnection = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isConnected = false;
+          _isCheckingConnection = false;
+        });
+      }
+    }
+  }
+
   // Ortak navigasyon fonksiyonu
   void _navigateToScreen(Widget screen) {
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (context) => screen),
-    );
+    Navigator.of(context).push(MaterialPageRoute(builder: (context) => screen));
   }
 
   @override
@@ -33,7 +65,9 @@ class _MainScreenState extends State<MainScreen> {
           IconButton(
             icon: const Icon(Icons.settings),
             onPressed: () => _navigateToScreen(
-              SettingsScreen(apiService: widget.apiService), // apiService'i geçir
+              SettingsScreen(
+                apiService: widget.apiService,
+              ), // apiService'i geçir
             ),
           ),
         ],
@@ -43,6 +77,58 @@ class _MainScreenState extends State<MainScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            // Sunucu Bağlantı Durumu Kartı
+            Card(
+              color: _isCheckingConnection
+                  ? Colors.grey.shade200
+                  : _isConnected
+                  ? Colors.green.shade50
+                  : Colors.red.shade50,
+              child: ListTile(
+                leading: _isCheckingConnection
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        _isConnected ? Icons.cloud_done : Icons.cloud_off,
+                        color: _isConnected ? Colors.green : Colors.red,
+                        size: 32,
+                      ),
+                title: Text(
+                  _isCheckingConnection
+                      ? 'Bağlantı Kontrol Ediliyor...'
+                      : _isConnected
+                      ? 'Sunucuya Bağlı'
+                      : 'Sunucuya Bağlanılamıyor',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: _isCheckingConnection
+                        ? Colors.grey.shade700
+                        : _isConnected
+                        ? Colors.green.shade900
+                        : Colors.red.shade900,
+                  ),
+                ),
+                subtitle: Text(
+                  'Sunucu: ${widget.apiService.currentIp}:${widget.apiService.currentPort}',
+                  style: TextStyle(
+                    color: _isCheckingConnection
+                        ? Colors.grey.shade600
+                        : _isConnected
+                        ? Colors.green.shade700
+                        : Colors.red.shade700,
+                  ),
+                ),
+                trailing: IconButton(
+                  icon: const Icon(Icons.refresh),
+                  tooltip: 'Bağlantıyı Yeniden Kontrol Et',
+                  onPressed: _checkServerConnection,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
             // Ödünç İşlemleri Kartı (Hata Veren Kısım Düzeltildi)
             Card(
               child: ListTile(
@@ -66,7 +152,9 @@ class _MainScreenState extends State<MainScreen> {
                 subtitle: const Text('Türkçe Edebiyat Kitapları'),
                 trailing: const Icon(Icons.arrow_forward_ios),
                 onTap: () => _navigateToScreen(
-                  TrRomanScreen(apiService: widget.apiService), // apiService'i geçir
+                  TrRomanScreen(
+                    apiService: widget.apiService,
+                  ), // apiService'i geçir
                 ),
               ),
             ),
@@ -80,20 +168,13 @@ class _MainScreenState extends State<MainScreen> {
                 subtitle: const Text('Çeviri Roman Kitapları'),
                 trailing: const Icon(Icons.arrow_forward_ios),
                 onTap: () => _navigateToScreen(
-                  YabanciRomanScreen(apiService: widget.apiService), // apiService'i geçir
+                  YabanciRomanScreen(
+                    apiService: widget.apiService,
+                  ), // apiService'i geçir
                 ),
               ),
             ),
             const SizedBox(height: 10),
-
-            const Divider(height: 30),
-
-            // Yardım/Bilgi Alanı
-            ListTile(
-              title: const Text('Bilgi'),
-              subtitle: Text('Sunucu IP: ${widget.apiService.currentIp}:${widget.apiService.currentPort}'),
-              leading: const Icon(Icons.info_outline, color: Colors.grey),
-            ),
           ],
         ),
       ),

@@ -23,8 +23,11 @@ class _TrRomanScreenState extends State<TrRomanScreen> {
   @override
   void initState() {
     super.initState();
-    _fetchRomans();
     _searchController.addListener(_filterRecords);
+    // Use post-frame callback to prevent blocking UI during navigation
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fetchRomans();
+    });
   }
 
   @override
@@ -53,7 +56,8 @@ class _TrRomanScreenState extends State<TrRomanScreen> {
       });
     } catch (e) {
       setState(() {
-        _errorMessage = 'Türkçe Romanlar çekilirken hata oluştu: ${e.toString()}';
+        _errorMessage =
+            'Türkçe Romanlar çekilirken hata oluştu: ${e.toString()}';
         _isLoading = false;
       });
     }
@@ -79,17 +83,27 @@ class _TrRomanScreenState extends State<TrRomanScreen> {
 
   // --- 3. KAYIT SİLME İŞLEMİ ---
   Future<void> _deleteRoman(dynamic id) async {
-    final bool confirm = await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Silme Onayı'),
-        content: Text('$id ID\'li Türkçe Romanı silmek istediğinizden emin misiniz?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('İPTAL')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('SİL', style: TextStyle(color: Colors.red))),
-        ],
-      ),
-    ) ?? false;
+    final bool confirm =
+        await showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Silme Onayı'),
+            content: Text(
+              '$id ID\'li Türkçe Romanı silmek istediğinizden emin misiniz?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('İPTAL'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('SİL', style: TextStyle(color: Colors.red)),
+              ),
+            ],
+          ),
+        ) ??
+        false;
 
     if (!confirm) return;
 
@@ -97,9 +111,9 @@ class _TrRomanScreenState extends State<TrRomanScreen> {
       // Endpoint: '/trroman' olarak güncellendi.
       await widget.apiService.deleteData('/trroman/$id');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Kayıt başarıyla silindi.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Kayıt başarıyla silindi.')));
         _fetchRomans();
       }
     } catch (e) {
@@ -115,10 +129,8 @@ class _TrRomanScreenState extends State<TrRomanScreen> {
   void _navigateToAddEdit({Map<String, dynamic>? roman}) async {
     final result = await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => AddEditRomanScreen(
-          apiService: widget.apiService,
-          roman: roman,
-        ),
+        builder: (context) =>
+            AddEditRomanScreen(apiService: widget.apiService, roman: roman),
       ),
     );
 
@@ -163,62 +175,72 @@ class _TrRomanScreenState extends State<TrRomanScreen> {
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
-                  child: Text(_errorMessage, style: const TextStyle(color: Colors.red)),
+                  child: Text(
+                    _errorMessage,
+                    style: const TextStyle(color: Colors.red),
+                  ),
                 ),
               ),
             )
           else if (_filteredRomanlar.isEmpty)
-              Expanded(
-                child: Center(
-                  child: Text(_searchController.text.isEmpty
+            Expanded(
+              child: Center(
+                child: Text(
+                  _searchController.text.isEmpty
                       ? 'Türkçe Roman kaydı bulunmamaktadır.'
-                      : 'Arama sonuç vermedi.'),
-                ),
-              )
-            // Liste
-            else
-              Expanded(
-                child: ListView.builder(
-                  itemCount: _filteredRomanlar.length,
-                  itemBuilder: (context, index) {
-                    final roman = _filteredRomanlar[index];
-                    // SÜTUN ADLARI DOĞRULANDI
-                    String ad = roman['KitapAdi']?.toString() ?? 'Bilinmiyor';
-                    String yazar = roman['KitapYazar']?.toString() ?? 'Bilinmiyor';
-                    String kitapNo = roman['KitapNo']?.toString() ?? '—';
-                    dynamic id = roman['id'];
-
-                    return Card(
-                      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: ListTile(
-                        leading: CircleAvatar(child: Text(kitapNo)),
-                        title: Text(
-                          ad,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Text(
-                          'Yazar: $yazar\nKitap No: $kitapNo',
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.edit, color: Colors.blueGrey),
-                              tooltip: 'Düzenle',
-                              onPressed: () => _navigateToAddEdit(roman: roman),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.red),
-                              onPressed: () => _deleteRoman(id),
-                            ),
-                          ],
-                        ),
-                        isThreeLine: true,
-                      ),
-                    );
-                  },
+                      : 'Arama sonuç vermedi.',
                 ),
               ),
+            )
+          // Liste
+          else
+            Expanded(
+              child: ListView.builder(
+                itemCount: _filteredRomanlar.length,
+                itemBuilder: (context, index) {
+                  final roman = _filteredRomanlar[index];
+                  // SÜTUN ADLARI DOĞRULANDI
+                  String ad = roman['KitapAdi']?.toString() ?? 'Bilinmiyor';
+                  String yazar =
+                      roman['KitapYazar']?.toString() ?? 'Bilinmiyor';
+                  String kitapNo = roman['KitapNo']?.toString() ?? '—';
+                  dynamic id = roman['id'];
+
+                  return Card(
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: ListTile(
+                      leading: CircleAvatar(child: Text(kitapNo)),
+                      title: Text(
+                        ad,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Text('Yazar: $yazar\nKitap No: $kitapNo'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(
+                              Icons.edit,
+                              color: Colors.blueGrey,
+                            ),
+                            tooltip: 'Düzenle',
+                            onPressed: () => _navigateToAddEdit(roman: roman),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete, color: Colors.red),
+                            onPressed: () => _deleteRoman(id),
+                          ),
+                        ],
+                      ),
+                      isThreeLine: true,
+                    ),
+                  );
+                },
+              ),
+            ),
         ],
       ),
     );

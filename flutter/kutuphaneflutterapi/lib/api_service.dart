@@ -5,7 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
   // Varsayılan API Bağlantı Bilgileri (Eğer Kayıt Yoksa Kullanılır)
-  final String _defaultIp = '192.168.1.10'; // API'nizin çalıştığı sunucu IP'sini buraya yazın
+  final String _defaultIp =
+      '192.168.1.10'; // API'nizin çalıştığı sunucu IP'sini buraya yazın
   final String _defaultPort = '5000'; // Node.js API'nizin portu
 
   // Mevcut Ayarları Tutmak İçin (UI'da Göstermek veya bağlantı kurmak için)
@@ -39,13 +40,29 @@ class ApiService {
     _currentPort = port;
   }
 
+  // Test sunucu bağlantısı
+  Future<bool> testConnection() async {
+    await _loadSettings();
+    final url = '$_baseUrl/test';
+    try {
+      final response = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 5));
+      return response.statusCode == 200;
+    } catch (e) {
+      return false;
+    }
+  }
+
   // GET (Okuma) Metodu
   // Örnek: endpoint = '/trroman' veya '/odunc'
   Future<List<Map<String, dynamic>>> fetchData(String endpoint) async {
     await _loadSettings();
     final url = '$_baseUrl$endpoint';
     try {
-      final response = await http.get(Uri.parse(url));
+      final response = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         // UTF-8 kodlamasını kullanarak JSON'ı çöz
@@ -56,7 +73,8 @@ class ApiService {
         return jsonList.cast<Map<String, dynamic>>();
       } else {
         throw Exception(
-            'Veri çekme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
+          'Veri çekme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}',
+        );
       }
     } catch (e) {
       throw Exception('API GET isteği başarısız: $e');
@@ -69,17 +87,20 @@ class ApiService {
     await _loadSettings();
     final url = '$_baseUrl$endpoint';
     try {
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(data),
-      );
+      final response = await http
+          .post(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(data),
+          )
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return response.body; // Başarılı mesajı döndürür
       } else {
         throw Exception(
-            'Kayıt ekleme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
+          'Kayıt ekleme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}',
+        );
       }
     } catch (e) {
       throw Exception('API POST isteği başarısız: $e');
@@ -92,17 +113,20 @@ class ApiService {
     await _loadSettings();
     final url = '$_baseUrl$endpoint';
     try {
-      final response = await http.put(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(data),
-      );
+      final response = await http
+          .put(
+            Uri.parse(url),
+            headers: {'Content-Type': 'application/json'},
+            body: json.encode(data),
+          )
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return response.body; // Başarılı mesajı döndürür
       } else {
         throw Exception(
-            'Kayıt güncelleme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
+          'Kayıt güncelleme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}',
+        );
       }
     } catch (e) {
       throw Exception('API PUT isteği başarısız: $e');
@@ -115,13 +139,16 @@ class ApiService {
     await _loadSettings();
     final url = '$_baseUrl$endpoint';
     try {
-      final response = await http.delete(Uri.parse(url));
+      final response = await http
+          .delete(Uri.parse(url))
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return response.body;
       } else {
         throw Exception(
-            'Kayıt silme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
+          'Kayıt silme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}',
+        );
       }
     } catch (e) {
       throw Exception('API DELETE isteği başarısız: $e');

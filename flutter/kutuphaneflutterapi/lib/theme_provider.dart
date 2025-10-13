@@ -1,128 +1,49 @@
-// lib/api_service.dart
-import 'dart:convert';
-import 'package:http/http.dart' as http;
+// lib/theme_provider.dart
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class ApiService {
-  // Varsayılan API Bağlantı Bilgileri (Eğer Kayıt Yoksa Kullanılır)
-  final String _defaultIp = '192.168.1.10'; // API'nizin çalıştığı sunucu IP'sini buraya yazın
-  final String _defaultPort = '5000'; // Node.js API'nizin portu
+class ThemeProvider extends ChangeNotifier {
+  ThemeMode _themeMode = ThemeMode.system;
 
-  // Mevcut Ayarları Tutmak İçin (UI'da Göstermek veya bağlantı kurmak için)
-  String _currentIp = '192.168.1.10';
-  String _currentPort = '5000';
+  ThemeMode get themeMode => _themeMode;
 
-  String get currentIp => _currentIp;
-  String get currentPort => _currentPort;
-
-  String get _baseUrl => 'http://$_currentIp:$_currentPort/api';
-
-  // Servis yapıcı (constructor)
-  ApiService() {
-    _loadSettings();
-  }
-
-  // Ayarları yükler (SharedPreferences'tan)
-  Future<void> _loadSettings() async {
+  // Tema modunu yükle (SharedPreferences'tan)
+  Future<void> loadThemeMode() async {
     final prefs = await SharedPreferences.getInstance();
-    _currentIp = prefs.getString('server_ip') ?? _defaultIp;
-    _currentPort = prefs.getString('server_port') ?? _defaultPort;
+    final savedTheme = prefs.getString('theme_mode') ?? 'system';
+
+    switch (savedTheme) {
+      case 'light':
+        _themeMode = ThemeMode.light;
+        break;
+      case 'dark':
+        _themeMode = ThemeMode.dark;
+        break;
+      default:
+        _themeMode = ThemeMode.system;
+    }
+    notifyListeners();
   }
 
-  // Ayarları kaydeder (SharedPreferences'a)
-  Future<void> saveSettings(String ip, String port) async {
+  // Tema modunu değiştir ve kaydet
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _themeMode = mode;
+    notifyListeners();
+
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('server_ip', ip);
-    await prefs.setString('server_port', port);
-    // Mevcut değişkenleri güncelle
-    _currentIp = ip;
-    _currentPort = port;
-  }
+    String themeString;
 
-  // GET (Okuma) Metodu
-  // Örnek: endpoint = '/trroman'
-  Future<List<Map<String, dynamic>>> fetchData(String endpoint) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.get(Uri.parse(url));
-
-      if (response.statusCode == 200) {
-        // Gelen JSON stringini List<dynamic>'e dönüştür
-        final List<dynamic> jsonList = json.decode(response.body);
-        // List<dynamic>'i List<Map<String, dynamic>>'e map'le
-        return jsonList.map((item) => item as Map<String, dynamic>).toList();
-      } else {
-        throw Exception(
-            'Veri çekme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API GET isteği başarısız: $e');
+    switch (mode) {
+      case ThemeMode.light:
+        themeString = 'light';
+        break;
+      case ThemeMode.dark:
+        themeString = 'dark';
+        break;
+      default:
+        themeString = 'system';
     }
-  }
 
-  // POST (Ekleme) Metodu
-  // Örnek: endpoint = '/trroman', data = {...}
-  Future<String> postData(String endpoint, Map<String, dynamic> data) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(data),
-      );
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
-      } else {
-        throw Exception(
-            'Kayıt ekleme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API POST isteği başarısız: $e');
-    }
-  }
-
-  // PUT (Güncelleme) Metodu
-  // Örnek: endpoint = '/odunc/1', data = {...}
-  Future<String> updateData(String endpoint, Map<String, dynamic> data) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.put(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(data),
-      );
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
-      } else {
-        throw Exception(
-            'Kayıt güncelleme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API PUT isteği başarısız: $e');
-    }
-  }
-
-  // DELETE (Silme) Metodu
-  // Örnek: endpoint = '/trroman/1'
-  Future<String> deleteData(String endpoint) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.delete(Uri.parse(url));
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
-      } else {
-        throw Exception(
-            'Kayıt silme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API DELETE isteği başarısız: $e');
-    }
+    await prefs.setString('theme_mode', themeString);
   }
 }

@@ -31,14 +31,29 @@ class _AddEditOduncScreenState extends State<AddEditOduncScreen> {
 
     if (_isEditing) {
       // Düzenleme
-      _isimController = TextEditingController(text: widget.kayit!['Oisim']?.toString() ?? '');
-      _sinifController = TextEditingController(text: widget.kayit!['Osınıf']?.toString() ?? '');
-      _kitapController = TextEditingController(text: widget.kayit!['Okitap']?.toString() ?? '');
-      _kitapIdController = TextEditingController(text: widget.kayit!['Okitapid']?.toString() ?? '');
+      _isimController = TextEditingController(
+        text: widget.kayit!['Oisim']?.toString() ?? '',
+      );
+      _sinifController = TextEditingController(
+        text: widget.kayit!['Osınıf']?.toString() ?? '',
+      );
+      _kitapController = TextEditingController(
+        text: widget.kayit!['Okitap']?.toString() ?? '',
+      );
+      _kitapIdController = TextEditingController(
+        text: widget.kayit!['Okitapid']?.toString() ?? '',
+      );
+
+      // Güvenli tarih parsing
       try {
         String tarihStr = widget.kayit!['Oalınmatarihi']?.toString() ?? '';
-        _alinmaTarihi = DateTime.parse(tarihStr.substring(0, 10));
+        if (tarihStr.isNotEmpty && tarihStr != 'null') {
+          _alinmaTarihi = DateTime.parse(tarihStr);
+        } else {
+          _alinmaTarihi = DateTime.now();
+        }
       } catch (e) {
+        print('Date parsing error in edit mode: $e');
         _alinmaTarihi = DateTime.now();
       }
     } else {
@@ -88,7 +103,10 @@ class _AddEditOduncScreenState extends State<AddEditOduncScreen> {
       'Oalınmatarihi': DateFormat('yyyy-MM-dd').format(_alinmaTarihi),
       'Oalındımı': widget.kayit?['Oalındımı'] ?? 'ALINMADI',
       // API'ye null veya boş string göndermek yerine null gönderilebilir.
-      'Oiadetarih': widget.kayit?['Oiadetarih']?.toString().toUpperCase() == 'NULL' ? null : widget.kayit?['Oiadetarih'],
+      'Oiadetarih':
+          widget.kayit?['Oiadetarih']?.toString().toUpperCase() == 'NULL'
+          ? null
+          : widget.kayit?['Oiadetarih'],
     };
 
     String successMessage;
@@ -106,16 +124,16 @@ class _AddEditOduncScreenState extends State<AddEditOduncScreen> {
       }
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(successMessage)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(successMessage)));
         Navigator.of(context).pop(true);
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: ${e.toString()}')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Hata: ${e.toString()}')));
       }
     }
   }
@@ -124,7 +142,9 @@ class _AddEditOduncScreenState extends State<AddEditOduncScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Ödünç Kaydı Düzenle' : 'Yeni Ödünç Kaydı Ekle'),
+        title: Text(
+          _isEditing ? 'Ödünç Kaydı Düzenle' : 'Yeni Ödünç Kaydı Ekle',
+        ),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),
@@ -136,34 +156,50 @@ class _AddEditOduncScreenState extends State<AddEditOduncScreen> {
               // Öğrenci Adı (Oisim)
               TextFormField(
                 controller: _isimController,
-                decoration: const InputDecoration(labelText: 'Öğrenci Adı Soyadı', border: OutlineInputBorder()),
-                validator: (value) => value!.trim().isEmpty ? 'Boş bırakılamaz.' : null,
+                decoration: const InputDecoration(
+                  labelText: 'Öğrenci Adı Soyadı',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) =>
+                    value!.trim().isEmpty ? 'Boş bırakılamaz.' : null,
               ),
               const SizedBox(height: 16),
 
               // Sınıf (Osınıf)
               TextFormField(
                 controller: _sinifController,
-                decoration: const InputDecoration(labelText: 'Sınıfı (Örn: 9/A)', border: OutlineInputBorder()),
-                validator: (value) => value!.trim().isEmpty ? 'Boş bırakılamaz.' : null,
+                decoration: const InputDecoration(
+                  labelText: 'Sınıfı (Örn: 9/A)',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) =>
+                    value!.trim().isEmpty ? 'Boş bırakılamaz.' : null,
               ),
               const SizedBox(height: 16),
 
               // Kitap Adı (Okitap)
               TextFormField(
                 controller: _kitapController,
-                decoration: const InputDecoration(labelText: 'Kitap Adı', border: OutlineInputBorder()),
-                validator: (value) => value!.trim().isEmpty ? 'Boş bırakılamaz.' : null,
+                decoration: const InputDecoration(
+                  labelText: 'Kitap Adı',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) =>
+                    value!.trim().isEmpty ? 'Boş bırakılamaz.' : null,
               ),
               const SizedBox(height: 16),
-
 
               // Kitap ID (Okitapid)
               TextFormField(
                 controller: _kitapIdController,
-                decoration: const InputDecoration(labelText: 'Kitap ID', border: OutlineInputBorder()),
+                decoration: const InputDecoration(
+                  labelText: 'Kitap ID',
+                  border: OutlineInputBorder(),
+                ),
                 keyboardType: TextInputType.number,
-                validator: (value) => int.tryParse(value!) == null ? 'Geçerli bir Kitap ID giriniz.' : null,
+                validator: (value) => int.tryParse(value!) == null
+                    ? 'Geçerli bir Kitap ID giriniz.'
+                    : null,
               ),
               const SizedBox(height: 24),
 

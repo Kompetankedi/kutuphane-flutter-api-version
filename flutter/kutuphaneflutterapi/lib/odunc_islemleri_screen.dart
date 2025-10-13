@@ -28,8 +28,11 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
   @override
   void initState() {
     super.initState();
-    _fetchOduncKayitlari();
     _searchController.addListener(_filterRecords);
+    // Use post-frame callback to prevent blocking UI during navigation
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _fetchOduncKayitlari();
+    });
   }
 
   @override
@@ -40,6 +43,8 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
 
   // --- 1. VERİ ÇEKME İŞLEMİ (API GET) ---
   Future<void> _fetchOduncKayitlari() async {
+    if (!mounted) return;
+
     setState(() {
       _isLoading = true;
       _errorMessage = '';
@@ -50,16 +55,20 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
     try {
       // Endpoint: '/odunc' olarak güncellendi.
       final data = await widget.apiService.fetchData('/odunc');
-      setState(() {
-        _oduncKayitlari = data.cast<Map<String, dynamic>>();
-        _isLoading = false;
-        _filterRecords();
-      });
+      if (mounted) {
+        setState(() {
+          _oduncKayitlari = data.cast<Map<String, dynamic>>();
+          _isLoading = false;
+          _filterRecords();
+        });
+      }
     } catch (e) {
-      setState(() {
-        _errorMessage = 'Veri çekilirken hata oluştu: ${e.toString()}';
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Veri çekilirken hata oluştu: ${e.toString()}';
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -72,7 +81,8 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
 
       // İade Edilmedi filtresi: Oalındımı sütun adı kullanıldı.
       if (_currentFilter == OduncFilter.notReturned) {
-        matchesFilter = kayit['Oalındımı']?.toString().toUpperCase() == 'ALINMADI';
+        matchesFilter =
+            kayit['Oalındımı']?.toString().toUpperCase() == 'ALINMADI';
       }
 
       // Arama terimi filtresi: Oisim ve Osınıf sütun adları kullanıldı.
@@ -98,26 +108,29 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
     });
   }
 
-
   // --- 3. KAYIT SİLME İŞLEMİ ---
   Future<void> _deleteRecord(dynamic id) async {
-    final bool confirm = await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Silme Onayı'),
-        content: Text('$id ID\'li ödünç kaydını silmek istediğinizden emin misiniz?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('İPTAL'),
+    final bool confirm =
+        await showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Silme Onayı'),
+            content: Text(
+              '$id ID\'li ödünç kaydını silmek istediğinizden emin misiniz?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('İPTAL'),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('SİL', style: TextStyle(color: Colors.red)),
+              ),
+            ],
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('SİL', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    ) ?? false;
+        ) ??
+        false;
 
     if (!confirm) return;
 
@@ -143,10 +156,8 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
   void _navigateToAddEdit({Map<String, dynamic>? kayit}) async {
     final result = await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => AddEditOduncScreen(
-          apiService: widget.apiService,
-          kayit: kayit,
-        ),
+        builder: (context) =>
+            AddEditOduncScreen(apiService: widget.apiService, kayit: kayit),
       ),
     );
 
@@ -170,15 +181,17 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${kayit['Oisim']} adlı öğrencinin iadesi yapıldı.')),
+          SnackBar(
+            content: Text('${kayit['Oisim']} adlı öğrencinin iadesi yapıldı.'),
+          ),
         );
         _fetchOduncKayitlari();
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('İade hatası: ${e.toString()}')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('İade hatası: ${e.toString()}')));
       }
     }
   }
@@ -253,106 +266,156 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.all(16.0),
-                  child: Text(_errorMessage, style: const TextStyle(color: Colors.red)),
+                  child: Text(
+                    _errorMessage,
+                    style: const TextStyle(color: Colors.red),
+                  ),
                 ),
               ),
             )
           else if (_filteredOduncKayitlari.isEmpty)
-              Expanded(
-                child: Center(
-                  child: Text(_searchController.text.isEmpty && _currentFilter == OduncFilter.all
+            Expanded(
+              child: Center(
+                child: Text(
+                  _searchController.text.isEmpty &&
+                          _currentFilter == OduncFilter.all
                       ? 'Henüz hiç ödünç kaydı yok.'
-                      : 'Arama/Filtre sonuç vermedi.'),
-                ),
-              )
-            // Liste
-            else
-              Expanded(
-                child: ListView.builder(
-                  itemCount: _filteredOduncKayitlari.length,
-                  itemBuilder: (context, index) {
-                    final kayit = _filteredOduncKayitlari[index];
-                    // SÜTUN ADLARI DOĞRULANDI
-                    dynamic id = kayit['id'];
-                    String ogrenciIsim = kayit['Oisim']?.toString() ?? 'Bilinmiyor';
-                    String ogrenciSinif = kayit['Osınıf']?.toString() ?? '—';
-                    dynamic kitapId = kayit['Okitapid'];
-                    String kitap = kayit['Okitap']?.toString() ?? 'ID: $kitapId';
-
-                    // Tarih formatlama
-                    String alinmaTarihi = kayit['Oalınmatarihi']?.toString() ?? '—';
-                    if (alinmaTarihi != '—' && alinmaTarihi.length >= 10) {
-                      alinmaTarihi = DateFormat('dd.MM.yyyy').format(DateTime.parse(alinmaTarihi.substring(0,10)));
-                    }
-
-                    String iadeTarihi = kayit['Oiadetarih']?.toString() ?? '—';
-                    if (iadeTarihi.toUpperCase() == 'NULL' || iadeTarihi.isEmpty) {
-                      iadeTarihi = 'Bekleniyor';
-                    } else if (iadeTarihi != '—' && iadeTarihi.length >= 10) {
-                      iadeTarihi = DateFormat('dd.MM.yyyy').format(DateTime.parse(iadeTarihi.substring(0,10)));
-                    }
-
-                    String alindiMi = kayit['Oalındımı']?.toString().toUpperCase() ?? '—';
-
-                    // İade Edilmediyse İade Et butonu, edildiyse Tamamlandı ikonu
-                    Widget actionButton;
-                    if (alindiMi == 'ALINMADI') {
-                      actionButton = IconButton(
-                        icon: const Icon(Icons.check_circle_outline, color: Colors.green),
-                        tooltip: 'İade Et',
-                        onPressed: () => _iadeEt(kayit),
-                      );
-                    } else {
-                      actionButton = const Icon(Icons.done_all, color: Colors.green);
-                    }
-
-                    return Card(
-                      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: ListTile(
-                        leading: CircleAvatar(child: Text(ogrenciSinif)),
-                        title: Text(
-                          ogrenciIsim,
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Kitap: $kitap'),
-                            Text('Veriliş: $alinmaTarihi'),
-                            Text('İade: $iadeTarihi'),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Durum: $alindiMi',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: alindiMi == 'ALINDI'
-                                    ? (Theme.of(context).brightness == Brightness.dark ? Colors.green.shade300 : Colors.green.shade800)
-                                    : (Theme.of(context).brightness == Brightness.dark ? Colors.red.shade300 : Colors.red.shade800),
-                              ),
-                            ),
-                          ],
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            actionButton,
-                            IconButton(
-                              icon: const Icon(Icons.edit, color: Colors.blueGrey),
-                              tooltip: 'Düzenle',
-                              onPressed: () => _navigateToAddEdit(kayit: kayit),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.red),
-                              onPressed: () => _deleteRecord(id),
-                            ),
-                          ],
-                        ),
-                        isThreeLine: true,
-                      ),
-                    );
-                  },
+                      : 'Arama/Filtre sonuç vermedi.',
                 ),
               ),
+            )
+          // Liste
+          else
+            Expanded(
+              child: ListView.builder(
+                itemCount: _filteredOduncKayitlari.length,
+                itemBuilder: (context, index) {
+                  final kayit = _filteredOduncKayitlari[index];
+                  // SÜTUN ADLARI DOĞRULANDI
+                  dynamic id = kayit['id'];
+                  String ogrenciIsim =
+                      kayit['Oisim']?.toString() ?? 'Bilinmiyor';
+                  String ogrenciSinif = kayit['Osınıf']?.toString() ?? '—';
+                  dynamic kitapId = kayit['Okitapid'];
+                  String kitap = kayit['Okitap']?.toString() ?? 'ID: $kitapId';
+
+                  // Tarih formatlama - Güvenli date parsing
+                  String alinmaTarihi = '—';
+                  try {
+                    if (kayit['Oalınmatarihi'] != null) {
+                      String dateStr = kayit['Oalınmatarihi'].toString();
+                      if (dateStr.isNotEmpty && dateStr != 'null') {
+                        DateTime parsedDate = DateTime.parse(dateStr);
+                        alinmaTarihi = DateFormat(
+                          'dd.MM.yyyy',
+                        ).format(parsedDate);
+                      }
+                    }
+                  } catch (e) {
+                    print('Date parsing error for Oalınmatarihi: $e');
+                    alinmaTarihi = kayit['Oalınmatarihi']?.toString() ?? '—';
+                  }
+
+                  String iadeTarihi = '—';
+                  try {
+                    if (kayit['Oiadetarih'] != null) {
+                      String dateStr = kayit['Oiadetarih'].toString();
+                      if (dateStr.toUpperCase() == 'NULL' || dateStr.isEmpty) {
+                        iadeTarihi = 'Bekleniyor';
+                      } else {
+                        DateTime parsedDate = DateTime.parse(dateStr);
+                        iadeTarihi = DateFormat(
+                          'dd.MM.yyyy',
+                        ).format(parsedDate);
+                      }
+                    } else {
+                      iadeTarihi = 'Bekleniyor';
+                    }
+                  } catch (e) {
+                    print('Date parsing error for Oiadetarih: $e');
+                    iadeTarihi = 'Bekleniyor';
+                  }
+
+                  String alindiMi =
+                      kayit['Oalındımı']?.toString().toUpperCase() ?? '—';
+
+                  // İade Edilmediyse İade Et butonu, edildiyse Tamamlandı ikonu
+                  Widget actionButton;
+                  if (alindiMi == 'ALINMADI') {
+                    actionButton = IconButton(
+                      icon: const Icon(
+                        Icons.check_circle_outline,
+                        color: Colors.green,
+                      ),
+                      tooltip: 'İade Et',
+                      onPressed: () => _iadeEt(kayit),
+                    );
+                  } else {
+                    actionButton = const Icon(
+                      Icons.done_all,
+                      color: Colors.green,
+                    );
+                  }
+
+                  return Card(
+                    margin: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: ListTile(
+                      leading: CircleAvatar(child: Text(ogrenciSinif)),
+                      title: Text(
+                        ogrenciIsim,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      subtitle: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Kitap: $kitap'),
+                          Text('Veriliş: $alinmaTarihi'),
+                          Text('İade: $iadeTarihi'),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Durum: $alindiMi',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: alindiMi == 'ALINDI'
+                                  ? (Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? Colors.green.shade300
+                                        : Colors.green.shade800)
+                                  : (Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? Colors.red.shade300
+                                        : Colors.red.shade800),
+                            ),
+                          ),
+                        ],
+                      ),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          actionButton,
+                          IconButton(
+                            icon: const Icon(
+                              Icons.edit,
+                              color: Colors.blueGrey,
+                            ),
+                            tooltip: 'Düzenle',
+                            onPressed: () => _navigateToAddEdit(kayit: kayit),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete, color: Colors.red),
+                            onPressed: () => _deleteRecord(id),
+                          ),
+                        ],
+                      ),
+                      isThreeLine: true,
+                    ),
+                  );
+                },
+              ),
+            ),
         ],
       ),
     );
