@@ -1,128 +1,56 @@
-// lib/api_service.dart
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+// lib/main.dart
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'main_screen.dart'; // Ana Ekran
+import 'api_service.dart'; // API Servisi
+import 'theme_provider.dart'; // Tema Provider (Bu dosyayı da eklemeyi unutmayın)
 
-class ApiService {
-  // Varsayılan API Bağlantı Bilgileri (Eğer Kayıt Yoksa Kullanılır)
-  final String _defaultIp = '192.168.1.10'; // API'nizin çalıştığı sunucu IP'sini buraya yazın
-  final String _defaultPort = '5000'; // Node.js API'nizin portu
+void main() async {
+  // Widget'ların başlatılmasını bekler (SharedPreferences için gerekli)
+  WidgetsFlutterBinding.ensureInitialized();
 
-  // Mevcut Ayarları Tutmak İçin (UI'da Göstermek veya bağlantı kurmak için)
-  String _currentIp = '192.168.1.10';
-  String _currentPort = '5000';
+  // ApiService'i tek bir kez başlat
+  final apiService = ApiService();
 
-  String get currentIp => _currentIp;
-  String get currentPort => _currentPort;
+  // Tema ayarını yüklemek için ThemeProvider'ı başlat
+  final themeProvider = ThemeProvider();
+  await themeProvider.loadThemeMode(); // Ayarları yükle
 
-  String get _baseUrl => 'http://$_currentIp:$_currentPort/api';
+  runApp(
+    ChangeNotifierProvider(
+      create: (context) => themeProvider,
+      child: MyApp(apiService: apiService), // ApiService'i MyApp'e ilet
+    ),
+  );
+}
 
-  // Servis yapıcı (constructor)
-  ApiService() {
-    _loadSettings();
-  }
+class MyApp extends StatelessWidget {
+  final ApiService apiService; // ApiService'i constructor ile al
+  const MyApp({super.key, required this.apiService});
 
-  // Ayarları yükler (SharedPreferences'tan)
-  Future<void> _loadSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-    _currentIp = prefs.getString('server_ip') ?? _defaultIp;
-    _currentPort = prefs.getString('server_port') ?? _defaultPort;
-  }
+  @override
+  Widget build(BuildContext context) {
+    // ThemeProvider'ı dinle
+    final themeProvider = Provider.of<ThemeProvider>(context);
 
-  // Ayarları kaydeder (SharedPreferences'a)
-  Future<void> saveSettings(String ip, String port) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('server_ip', ip);
-    await prefs.setString('server_port', port);
-    // Mevcut değişkenleri güncelle
-    _currentIp = ip;
-    _currentPort = port;
-  }
-
-  // GET (Okuma) Metodu
-  // Örnek: endpoint = '/trroman'
-  Future<List<Map<String, dynamic>>> fetchData(String endpoint) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.get(Uri.parse(url));
-
-      if (response.statusCode == 200) {
-        // Gelen JSON stringini List<dynamic>'e dönüştür
-        final List<dynamic> jsonList = json.decode(response.body);
-        // List<dynamic>'i List<Map<String, dynamic>>'e map'le
-        return jsonList.map((item) => item as Map<String, dynamic>).toList();
-      } else {
-        throw Exception(
-            'Veri çekme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API GET isteği başarısız: $e');
-    }
-  }
-
-  // POST (Ekleme) Metodu
-  // Örnek: endpoint = '/trroman', data = {...}
-  Future<String> postData(String endpoint, Map<String, dynamic> data) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(data),
-      );
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
-      } else {
-        throw Exception(
-            'Kayıt ekleme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API POST isteği başarısız: $e');
-    }
-  }
-
-  // PUT (Güncelleme) Metodu
-  // Örnek: endpoint = '/odunc/1', data = {...}
-  Future<String> updateData(String endpoint, Map<String, dynamic> data) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.put(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(data),
-      );
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
-      } else {
-        throw Exception(
-            'Kayıt güncelleme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API PUT isteği başarısız: $e');
-    }
-  }
-
-  // DELETE (Silme) Metodu
-  // Örnek: endpoint = '/trroman/1'
-  Future<String> deleteData(String endpoint) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.delete(Uri.parse(url));
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
-      } else {
-        throw Exception(
-            'Kayıt silme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API DELETE isteği başarısız: $e');
-    }
+    return MaterialApp(
+      title: 'Kütüphane Yönetim',
+      debugShowCheckedModeBanner: false,
+      themeMode: themeProvider.themeMode, // Tema modunu uygula
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blueGrey),
+        useMaterial3: true,
+      ),
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+            seedColor: Colors.blueGrey,
+            brightness: Brightness.dark
+        ),
+        useMaterial3: true,
+      ),
+      // MainScreen'e ApiService'i geçir
+      home: MainScreen(apiService: apiService),
+    );
   }
 }

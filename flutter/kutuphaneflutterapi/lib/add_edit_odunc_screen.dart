@@ -1,128 +1,206 @@
-// lib/api_service.dart
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+// lib/add_edit_odunc_screen.dart
+import 'package:flutter/material.dart';
+import 'api_service.dart';
+import 'package:intl/intl.dart';
 
-class ApiService {
-  // Varsayılan API Bağlantı Bilgileri (Eğer Kayıt Yoksa Kullanılır)
-  final String _defaultIp = '192.168.1.10'; // API'nizin çalıştığı sunucu IP'sini buraya yazın
-  final String _defaultPort = '5000'; // Node.js API'nizin portu
+class AddEditOduncScreen extends StatefulWidget {
+  final ApiService apiService;
+  final Map<String, dynamic>? kayit;
 
-  // Mevcut Ayarları Tutmak İçin (UI'da Göstermek veya bağlantı kurmak için)
-  String _currentIp = '192.168.1.10';
-  String _currentPort = '5000';
+  const AddEditOduncScreen({super.key, required this.apiService, this.kayit});
 
-  String get currentIp => _currentIp;
-  String get currentPort => _currentPort;
+  @override
+  State<AddEditOduncScreen> createState() => _AddEditOduncScreenState();
+}
 
-  String get _baseUrl => 'http://$_currentIp:$_currentPort/api';
+class _AddEditOduncScreenState extends State<AddEditOduncScreen> {
+  final _formKey = GlobalKey<FormState>();
 
-  // Servis yapıcı (constructor)
-  ApiService() {
-    _loadSettings();
-  }
+  // SÜTUN ADLARI: Oisim, Osınıf, Okitapid, Oalınmatarihi, Okitap
+  late TextEditingController _isimController;
+  late TextEditingController _sinifController;
+  late TextEditingController _kitapController;
+  late TextEditingController _kitapIdController;
+  late DateTime _alinmaTarihi;
+  late bool _isEditing;
 
-  // Ayarları yükler (SharedPreferences'tan)
-  Future<void> _loadSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-    _currentIp = prefs.getString('server_ip') ?? _defaultIp;
-    _currentPort = prefs.getString('server_port') ?? _defaultPort;
-  }
+  @override
+  void initState() {
+    super.initState();
+    _isEditing = widget.kayit != null;
 
-  // Ayarları kaydeder (SharedPreferences'a)
-  Future<void> saveSettings(String ip, String port) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('server_ip', ip);
-    await prefs.setString('server_port', port);
-    // Mevcut değişkenleri güncelle
-    _currentIp = ip;
-    _currentPort = port;
-  }
-
-  // GET (Okuma) Metodu
-  // Örnek: endpoint = '/trroman'
-  Future<List<Map<String, dynamic>>> fetchData(String endpoint) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.get(Uri.parse(url));
-
-      if (response.statusCode == 200) {
-        // Gelen JSON stringini List<dynamic>'e dönüştür
-        final List<dynamic> jsonList = json.decode(response.body);
-        // List<dynamic>'i List<Map<String, dynamic>>'e map'le
-        return jsonList.map((item) => item as Map<String, dynamic>).toList();
-      } else {
-        throw Exception(
-            'Veri çekme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
+    if (_isEditing) {
+      // Düzenleme
+      _isimController = TextEditingController(text: widget.kayit!['Oisim']?.toString() ?? '');
+      _sinifController = TextEditingController(text: widget.kayit!['Osınıf']?.toString() ?? '');
+      _kitapController = TextEditingController(text: widget.kayit!['Okitap']?.toString() ?? '');
+      _kitapIdController = TextEditingController(text: widget.kayit!['Okitapid']?.toString() ?? '');
+      try {
+        String tarihStr = widget.kayit!['Oalınmatarihi']?.toString() ?? '';
+        _alinmaTarihi = DateTime.parse(tarihStr.substring(0, 10));
+      } catch (e) {
+        _alinmaTarihi = DateTime.now();
       }
-    } catch (e) {
-      throw Exception('API GET isteği başarısız: $e');
+    } else {
+      // Ekleme
+      _isimController = TextEditingController();
+      _sinifController = TextEditingController();
+      _kitapController = TextEditingController();
+      _kitapIdController = TextEditingController();
+      _alinmaTarihi = DateTime.now();
     }
   }
 
-  // POST (Ekleme) Metodu
-  // Örnek: endpoint = '/trroman', data = {...}
-  Future<String> postData(String endpoint, Map<String, dynamic> data) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(data),
-      );
+  @override
+  void dispose() {
+    _isimController.dispose();
+    _sinifController.dispose();
+    _kitapController.dispose();
+    _kitapIdController.dispose();
+    super.dispose();
+  }
 
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
-      } else {
-        throw Exception(
-            'Kayıt ekleme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API POST isteği başarısız: $e');
+  // Tarih Seçici
+  Future<void> _selectDate(BuildContext context) async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _alinmaTarihi,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null && picked != _alinmaTarihi) {
+      setState(() {
+        _alinmaTarihi = picked;
+      });
     }
   }
 
-  // PUT (Güncelleme) Metodu
-  // Örnek: endpoint = '/odunc/1', data = {...}
-  Future<String> updateData(String endpoint, Map<String, dynamic> data) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.put(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(data),
-      );
+  // Kaydetme İşlemi
+  Future<void> _saveRecord() async {
+    if (!_formKey.currentState!.validate()) return;
 
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
+    final Map<String, dynamic> data = {
+      // SÜTUN ADLARI DOĞRULANDI
+      'Oisim': _isimController.text.trim(),
+      'Osınıf': _sinifController.text.trim(),
+      'Okitap': _kitapController.text.trim(),
+      'Okitapid': int.tryParse(_kitapIdController.text.trim()) ?? 0,
+      'Oalınmatarihi': DateFormat('yyyy-MM-dd').format(_alinmaTarihi),
+      'Oalındımı': widget.kayit?['Oalındımı'] ?? 'ALINMADI',
+      // API'ye null veya boş string göndermek yerine null gönderilebilir.
+      'Oiadetarih': widget.kayit?['Oiadetarih']?.toString().toUpperCase() == 'NULL' ? null : widget.kayit?['Oiadetarih'],
+    };
+
+    String successMessage;
+    // Endpoint: '/odunc' olarak güncellendi.
+    String endpoint = '/odunc';
+
+    try {
+      if (_isEditing) {
+        final id = widget.kayit!['id'];
+        await widget.apiService.updateData('$endpoint/$id', data);
+        successMessage = 'Kayıt başarıyla güncellendi.';
       } else {
-        throw Exception(
-            'Kayıt güncelleme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
+        await widget.apiService.postData(endpoint, data);
+        successMessage = 'Yeni kayıt başarıyla eklendi.';
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(successMessage)),
+        );
+        Navigator.of(context).pop(true);
       }
     } catch (e) {
-      throw Exception('API PUT isteği başarısız: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: ${e.toString()}')),
+        );
+      }
     }
   }
 
-  // DELETE (Silme) Metodu
-  // Örnek: endpoint = '/trroman/1'
-  Future<String> deleteData(String endpoint) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.delete(Uri.parse(url));
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Ödünç Kaydı Düzenle' : 'Yeni Ödünç Kaydı Ekle'),
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16.0),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Öğrenci Adı (Oisim)
+              TextFormField(
+                controller: _isimController,
+                decoration: const InputDecoration(labelText: 'Öğrenci Adı Soyadı', border: OutlineInputBorder()),
+                validator: (value) => value!.trim().isEmpty ? 'Boş bırakılamaz.' : null,
+              ),
+              const SizedBox(height: 16),
 
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
-      } else {
-        throw Exception(
-            'Kayıt silme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API DELETE isteği başarısız: $e');
-    }
+              // Sınıf (Osınıf)
+              TextFormField(
+                controller: _sinifController,
+                decoration: const InputDecoration(labelText: 'Sınıfı (Örn: 9/A)', border: OutlineInputBorder()),
+                validator: (value) => value!.trim().isEmpty ? 'Boş bırakılamaz.' : null,
+              ),
+              const SizedBox(height: 16),
+
+              // Kitap Adı (Okitap)
+              TextFormField(
+                controller: _kitapController,
+                decoration: const InputDecoration(labelText: 'Kitap Adı', border: OutlineInputBorder()),
+                validator: (value) => value!.trim().isEmpty ? 'Boş bırakılamaz.' : null,
+              ),
+              const SizedBox(height: 16),
+
+
+              // Kitap ID (Okitapid)
+              TextFormField(
+                controller: _kitapIdController,
+                decoration: const InputDecoration(labelText: 'Kitap ID', border: OutlineInputBorder()),
+                keyboardType: TextInputType.number,
+                validator: (value) => int.tryParse(value!) == null ? 'Geçerli bir Kitap ID giriniz.' : null,
+              ),
+              const SizedBox(height: 24),
+
+              // Alınma Tarihi (Oalınmatarihi)
+              Row(
+                children: [
+                  Text(
+                    'Alınma Tarihi: ${DateFormat('dd.MM.yyyy').format(_alinmaTarihi)}',
+                    style: const TextStyle(fontSize: 16),
+                  ),
+                  const SizedBox(width: 10),
+                  TextButton(
+                    onPressed: () => _selectDate(context),
+                    child: const Text('Tarih Seç'),
+                  ),
+                ],
+              ),
+              const Divider(),
+              const SizedBox(height: 24),
+
+              // Kaydet Butonu
+              Center(
+                child: ElevatedButton.icon(
+                  onPressed: _saveRecord,
+                  icon: const Icon(Icons.save),
+                  label: Text(_isEditing ? 'GÜNCELLE' : 'EKLE'),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 50),
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

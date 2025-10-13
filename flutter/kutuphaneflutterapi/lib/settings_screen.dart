@@ -1,128 +1,144 @@
-// lib/api_service.dart
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+// lib/settings_screen.dart
+import 'package:flutter/material.dart';
 
-class ApiService {
-  // Varsayılan API Bağlantı Bilgileri (Eğer Kayıt Yoksa Kullanılır)
-  final String _defaultIp = '192.168.1.10'; // API'nizin çalıştığı sunucu IP'sini buraya yazın
-  final String _defaultPort = '5000'; // Node.js API'nizin portu
+// ApiService sınıfının TANIMI değil, SADECE İTHALATI (import) burada olmalıdır.
+import 'api_service.dart';
 
-  // Mevcut Ayarları Tutmak İçin (UI'da Göstermek veya bağlantı kurmak için)
-  String _currentIp = '192.168.1.10';
-  String _currentPort = '5000';
+class SettingsScreen extends StatefulWidget {
+  final ApiService apiService;
 
-  String get currentIp => _currentIp;
-  String get currentPort => _currentPort;
+  // SettingsScreen bir widget'tır, metot değil. Bu sınıf tanımı
+  // 'undefined_method' hatasını çözer.
+  const SettingsScreen({super.key, required this.apiService});
 
-  String get _baseUrl => 'http://$_currentIp:$_currentPort/api';
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
 
-  // Servis yapıcı (constructor)
-  ApiService() {
-    _loadSettings();
+class _SettingsScreenState extends State<SettingsScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late TextEditingController _ipController;
+  late TextEditingController _portController;
+
+  @override
+  void initState() {
+    super.initState();
+    // ApiService'tan mevcut ayarları al ve Controller'lara ata
+    _ipController = TextEditingController(text: widget.apiService.currentIp);
+    _portController = TextEditingController(text: widget.apiService.currentPort);
   }
 
-  // Ayarları yükler (SharedPreferences'tan)
-  Future<void> _loadSettings() async {
-    final prefs = await SharedPreferences.getInstance();
-    _currentIp = prefs.getString('server_ip') ?? _defaultIp;
-    _currentPort = prefs.getString('server_port') ?? _defaultPort;
+  @override
+  void dispose() {
+    _ipController.dispose();
+    _portController.dispose();
+    super.dispose();
   }
 
-  // Ayarları kaydeder (SharedPreferences'a)
-  Future<void> saveSettings(String ip, String port) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('server_ip', ip);
-    await prefs.setString('server_port', port);
-    // Mevcut değişkenleri güncelle
-    _currentIp = ip;
-    _currentPort = port;
-  }
+  // Ayarları kaydetme metodu
+  Future<void> _saveSettings() async {
+    if (_formKey.currentState!.validate()) {
+      try {
+        // ApiService'in saveSettings metodunu çağırarak ayarları kalıcı olarak kaydet
+        await widget.apiService.saveSettings(
+          _ipController.text.trim(),
+          _portController.text.trim(),
+        );
 
-  // GET (Okuma) Metodu
-  // Örnek: endpoint = '/trroman'
-  Future<List<Map<String, dynamic>>> fetchData(String endpoint) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.get(Uri.parse(url));
+        if (mounted) {
+          // Başarı mesajı göster
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Ayarlar başarıyla kaydedildi ve uygulandı.')),
+          );
+          // Ayarlar kaydedildikten sonra önceki ekrana geri dön
+          Navigator.of(context).pop();
+        }
 
-      if (response.statusCode == 200) {
-        // Gelen JSON stringini List<dynamic>'e dönüştür
-        final List<dynamic> jsonList = json.decode(response.body);
-        // List<dynamic>'i List<Map<String, dynamic>>'e map'le
-        return jsonList.map((item) => item as Map<String, dynamic>).toList();
-      } else {
-        throw Exception(
-            'Veri çekme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Ayarlar kaydedilirken hata oluştu: $e')),
+          );
+        }
       }
-    } catch (e) {
-      throw Exception('API GET isteği başarısız: $e');
     }
   }
 
-  // POST (Ekleme) Metodu
-  // Örnek: endpoint = '/trroman', data = {...}
-  Future<String> postData(String endpoint, Map<String, dynamic> data) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.post(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(data),
-      );
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Bağlantı Ayarları'),
+        backgroundColor: Theme.of(context).colorScheme.primary,
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Lütfen API sunucunuzun IP adresi ve port numarasını girin.',
+                style: TextStyle(fontSize: 16),
+              ),
+              const SizedBox(height: 20),
 
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
-      } else {
-        throw Exception(
-            'Kayıt ekleme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API POST isteği başarısız: $e');
-    }
-  }
+              // IP Adresi Alanı
+              TextFormField(
+                controller: _ipController,
+                decoration: const InputDecoration(
+                  labelText: 'Sunucu IP Adresi',
+                  hintText: 'Örn: 192.168.1.10',
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: TextInputType.url,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'IP adresi boş bırakılamaz.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
 
-  // PUT (Güncelleme) Metodu
-  // Örnek: endpoint = '/odunc/1', data = {...}
-  Future<String> updateData(String endpoint, Map<String, dynamic> data) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.put(
-        Uri.parse(url),
-        headers: {'Content-Type': 'application/json'},
-        body: json.encode(data),
-      );
+              // Port Alanı
+              TextFormField(
+                controller: _portController,
+                decoration: const InputDecoration(
+                  labelText: 'Port Numarası',
+                  hintText: 'Örn: 5000',
+                  border: OutlineInputBorder(),
+                ),
+                keyboardType: TextInputType.number,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Port numarası boş bırakılamaz.';
+                  }
+                  if (int.tryParse(value) == null) {
+                    return 'Geçerli bir port numarası girin.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 32),
 
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
-      } else {
-        throw Exception(
-            'Kayıt güncelleme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API PUT isteği başarısız: $e');
-    }
-  }
-
-  // DELETE (Silme) Metodu
-  // Örnek: endpoint = '/trroman/1'
-  Future<String> deleteData(String endpoint) async {
-    await _loadSettings();
-    final url = '$_baseUrl$endpoint';
-    try {
-      final response = await http.delete(Uri.parse(url));
-
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
-      } else {
-        throw Exception(
-            'Kayıt silme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
-      }
-    } catch (e) {
-      throw Exception('API DELETE isteği başarısız: $e');
-    }
+              // Kaydet Butonu
+              ElevatedButton.icon(
+                onPressed: _saveSettings,
+                icon: const Icon(Icons.save),
+                label: const Text('AYARLARI KAYDET'),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                  backgroundColor: Theme.of(context).colorScheme.primary,
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

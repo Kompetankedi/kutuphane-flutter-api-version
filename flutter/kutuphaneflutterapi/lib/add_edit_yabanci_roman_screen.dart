@@ -1,13 +1,12 @@
-// lib/add_edit_yabanci_roman_screen.dart (GÜNCELLENMİŞ - API)
-
+// lib/add_edit_yabanci_roman_screen.dart
 import 'package:flutter/material.dart';
-import 'api_service.dart'; // DEĞİŞTİ
+import 'api_service.dart';
 
 class AddEditYabanciRomanScreen extends StatefulWidget {
-  final ApiService apiService; // DEĞİŞTİ
+  final ApiService apiService;
   final Map<String, dynamic>? roman;
 
-  const AddEditYabanciRomanScreen({super.key, required this.apiService, this.roman}); // DEĞİŞTİ
+  const AddEditYabanciRomanScreen({super.key, required this.apiService, this.roman});
 
   @override
   State<AddEditYabanciRomanScreen> createState() => _AddEditYabanciRomanScreenState();
@@ -16,7 +15,7 @@ class AddEditYabanciRomanScreen extends StatefulWidget {
 class _AddEditYabanciRomanScreenState extends State<AddEditYabanciRomanScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  // Text Controller'lar
+  // Sütun Adları: KitapAdi, KitapYazar, KitapNo
   late final TextEditingController _kitapAdiController;
   late final TextEditingController _kitapYazarController;
   late final TextEditingController _kitapNoController;
@@ -40,60 +39,48 @@ class _AddEditYabanciRomanScreenState extends State<AddEditYabanciRomanScreen> {
     super.dispose();
   }
 
-  // --- KAYDET/GÜNCELLEME İŞLEMİ (API POST/PUT) ---
   Future<void> _saveRoman() async {
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
-    final romanData = {
-      'KitapAdi': _kitapAdiController.text,
-      'KitapYazar': _kitapYazarController.text,
-      // KitapNo'yu BigInt olarak gönderiyoruz
-      'KitapNo': int.tryParse(_kitapNoController.text) ?? 0,
+    final Map<String, dynamic> data = {
+      'KitapAdi': _kitapAdiController.text.trim(),
+      'KitapYazar': _kitapYazarController.text.trim(),
+      'KitapNo': int.tryParse(_kitapNoController.text.trim()) ?? 0,
     };
 
-    try {
-      String responseMessage;
+    String endpoint = '/yabanciroman';
+    String successMessage;
 
+    try {
       if (isEditing) {
-        // PUT (Güncelleme)
         final id = widget.roman!['id'];
-        responseMessage = await widget.apiService.updateData('/yabanciroman/$id', romanData); // yabanciroman endpoint'i
+        await widget.apiService.updateData('$endpoint/$id', data);
+        successMessage = 'Kayıt başarıyla güncellendi.';
       } else {
-        // POST (Yeni Kayıt)
-        responseMessage = await widget.apiService.postData('/yabanciroman', romanData); // yabanciroman endpoint'i
+        await widget.apiService.postData(endpoint, data);
+        successMessage = 'Yeni kitap başarıyla eklendi.';
       }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content: Text(
-                  isEditing ? 'Kitap başarıyla güncellendi!' : 'Yeni kitap başarıyla eklendi!')),
+          SnackBar(content: Text(successMessage)),
         );
-        Navigator.of(context).pop(true); // İşlem başarılı, listeyi yenilemek için true döndür
+        Navigator.of(context).pop(true);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(isEditing
-                ? 'Güncelleme hatası: ${e.toString()}'
-                : 'Ekleme hatası: ${e.toString()}'),
-          ),
+          SnackBar(content: Text('Hata: ${e.toString()}')),
         );
       }
     }
   }
-
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text(isEditing ? 'Yabancı Roman Düzenle' : 'Yeni Yabancı Roman Ekle'),
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),

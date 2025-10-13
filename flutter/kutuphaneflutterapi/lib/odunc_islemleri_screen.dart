@@ -1,15 +1,15 @@
 // lib/odunc_islemleri_screen.dart
 import 'package:flutter/material.dart';
-import 'api_service.dart' as api; // YENİ: 'api' takma adını kullan
+import 'api_service.dart';
 import 'dart:convert';
 import 'package:intl/intl.dart';
-import 'add_edit_odunc_screen.dart'; // AddEditOduncScreen'in burada tanımlı olduğunu varsayıyoruz.
+import 'add_edit_odunc_screen.dart';
 
 enum OduncFilter { all, notReturned }
 
 class OduncIslemleriScreen extends StatefulWidget {
-  final api.ApiService apiService; // GÜNCELLENDİ
-  const OduncIslemleriScreen({super.key, required this.apiService}); // GÜNCELLENDİ
+  final ApiService apiService;
+  const OduncIslemleriScreen({super.key, required this.apiService});
 
   @override
   State<OduncIslemleriScreen> createState() => _OduncIslemleriScreenState();
@@ -48,20 +48,17 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
     });
 
     try {
-      // API'den ödünç kayıtlarını çek
+      // Endpoint: '/odunc' olarak güncellendi.
       final data = await widget.apiService.fetchData('/odunc');
-
       setState(() {
-        // Gelen verinin List<Map<String, dynamic>> olduğunu varsayıyoruz.
         _oduncKayitlari = data.cast<Map<String, dynamic>>();
         _isLoading = false;
-        _filterRecords(); // Veri çekildikten sonra filtrele
+        _filterRecords();
       });
     } catch (e) {
       setState(() {
         _errorMessage = 'Veri çekilirken hata oluştu: ${e.toString()}';
         _isLoading = false;
-        debugPrint('Odunc Kayıtları Hata: $_errorMessage');
       });
     }
   }
@@ -70,30 +67,27 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
   void _filterRecords() {
     String searchTerm = _searchController.text.toLowerCase().trim();
 
-    // 1. Filtreye göre kayıtları ayır
     List<Map<String, dynamic>> tempFilter = _oduncKayitlari.where((kayit) {
       bool matchesFilter = true;
 
-      // İade Edilmedi filtresi
+      // İade Edilmedi filtresi: Oalındımı sütun adı kullanıldı.
       if (_currentFilter == OduncFilter.notReturned) {
-        matchesFilter = kayit['AlindiMi']?.toString().toUpperCase() == 'ALINMADI';
+        matchesFilter = kayit['Oalındımı']?.toString().toUpperCase() == 'ALINMADI';
       }
 
-      // Arama terimi filtresi
-      bool matchesSearch = true;
+      // Arama terimi filtresi: Oisim ve Osınıf sütun adları kullanıldı.
+      bool matchesSearch = false;
       if (searchTerm.isNotEmpty) {
-        matchesSearch = kayit.values.any((value) {
-          // Öğrenci Adı ve Sınıfına göre arama yap
-          if (value is String) {
-            return value.toLowerCase().contains(searchTerm);
-          }
-          return false;
-        });
+        String isim = kayit['Oisim']?.toString().toLowerCase() ?? '';
+        String sinif = kayit['Osınıf']?.toString().toLowerCase() ?? '';
+        matchesSearch = isim.contains(searchTerm) || sinif.contains(searchTerm);
 
-        // Kitap ID'ye göre arama (numara olarak)
+        // Okitapid'ye göre arama (numara olarak)
         if (!matchesSearch && int.tryParse(searchTerm) != null) {
-          matchesSearch = kayit['KitapID'] == int.parse(searchTerm);
+          matchesSearch = kayit['Okitapid'] == int.parse(searchTerm);
         }
+      } else {
+        matchesSearch = true;
       }
 
       return matchesFilter && matchesSearch;
@@ -128,14 +122,13 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
     if (!confirm) return;
 
     try {
-      // API DELETE isteği
+      // Endpoint: '/odunc' olarak güncellendi.
       await widget.apiService.deleteData('/odunc/$id');
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('$id ID\'li kayıt başarıyla silindi.')),
         );
-        _fetchOduncKayitlari(); // Listeyi yeniden çek
+        _fetchOduncKayitlari();
       }
     } catch (e) {
       if (mounted) {
@@ -150,7 +143,6 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
   void _navigateToAddEdit({Map<String, dynamic>? kayit}) async {
     final result = await Navigator.of(context).push(
       MaterialPageRoute(
-        // Hata muhtemelen burada değil, AddEditOduncScreen'in kendi dosyasında API/SQL Service değişikliğinden kaynaklanıyor.
         builder: (context) => AddEditOduncScreen(
           apiService: widget.apiService,
           kayit: kayit,
@@ -159,7 +151,7 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
     );
 
     if (result == true) {
-      _fetchOduncKayitlari(); // Kayıt eklendiyse/güncellendiyse listeyi yenile
+      _fetchOduncKayitlari();
     }
   }
 
@@ -167,24 +159,20 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
   Future<void> _iadeEt(Map<String, dynamic> kayit) async {
     final int id = kayit['id'];
 
-    // Güncellenecek veriyi hazırla (ALINDI ve İade Tarihi = Şimdi)
-    final Map<String, dynamic> updatedData = Map.from(kayit); // Mevcut kaydı kopyala
-    updatedData['AlindiMi'] = 'ALINDI';
-    // Tarihi API'nin beklediği formata (yyyy-MM-dd) çevir
-    updatedData['IadeTarihi'] = DateFormat('yyyy-MM-dd').format(DateTime.now());
-    // Öğrenci Isim ve Sınıfı tekrar string olarak yolla
-    updatedData['OgrenciIsim'] = updatedData['OgrenciIsim'].toString();
-    updatedData['OgrenciSinif'] = updatedData['OgrenciSinif'].toString();
+    // Güncellenecek veriyi hazırla: Oalındımı ve Oiadetarih sütun adları kullanıldı.
+    final Map<String, dynamic> updatedData = Map.from(kayit);
+    updatedData['Oalındımı'] = 'ALINDI'; // ALINDI olarak işaretle
+    updatedData['Oiadetarih'] = DateFormat('yyyy-MM-dd').format(DateTime.now());
 
     try {
-      // API PUT isteği
+      // Endpoint: '/odunc' olarak güncellendi.
       await widget.apiService.updateData('/odunc/$id', updatedData);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${kayit['OgrenciIsim']} adlı öğrencinin iadesi yapıldı.')),
+          SnackBar(content: Text('${kayit['Oisim']} adlı öğrencinin iadesi yapıldı.')),
         );
-        _fetchOduncKayitlari(); // Listeyi yeniden çek
+        _fetchOduncKayitlari();
       }
     } catch (e) {
       if (mounted) {
@@ -194,7 +182,6 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
       }
     }
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -285,29 +272,27 @@ class _OduncIslemleriScreenState extends State<OduncIslemleriScreen> {
                   itemCount: _filteredOduncKayitlari.length,
                   itemBuilder: (context, index) {
                     final kayit = _filteredOduncKayitlari[index];
-                    // Veri tipleri API'den gelen JSON'a göre ayarlandı
+                    // SÜTUN ADLARI DOĞRULANDI
                     dynamic id = kayit['id'];
-                    String ogrenciIsim = kayit['OgrenciIsim']?.toString() ?? 'Bilinmiyor';
-                    String ogrenciSinif = kayit['OgrenciSinif']?.toString() ?? '—';
-                    dynamic kitapId = kayit['KitapID'];
+                    String ogrenciIsim = kayit['Oisim']?.toString() ?? 'Bilinmiyor';
+                    String ogrenciSinif = kayit['Osınıf']?.toString() ?? '—';
+                    dynamic kitapId = kayit['Okitapid'];
+                    String kitap = kayit['Okitap']?.toString() ?? 'ID: $kitapId';
 
-                    // Not: KitapAdi burada yok, API'den gelmesi gerekir (JOIN). Şimdilik KitapID'yi kullanacağız.
-                    String kitap = 'Kitap ID: $kitapId';
-
-                    // Tarihleri yyyy-MM-dd formatından dd.MM.yyyy formatına çevirme
-                    String alinmaTarihi = kayit['AlinmaTarihi']?.toString() ?? '—';
+                    // Tarih formatlama
+                    String alinmaTarihi = kayit['Oalınmatarihi']?.toString() ?? '—';
                     if (alinmaTarihi != '—' && alinmaTarihi.length >= 10) {
                       alinmaTarihi = DateFormat('dd.MM.yyyy').format(DateTime.parse(alinmaTarihi.substring(0,10)));
                     }
 
-                    String iadeTarihi = kayit['IadeTarihi']?.toString() ?? '—';
+                    String iadeTarihi = kayit['Oiadetarih']?.toString() ?? '—';
                     if (iadeTarihi.toUpperCase() == 'NULL' || iadeTarihi.isEmpty) {
                       iadeTarihi = 'Bekleniyor';
                     } else if (iadeTarihi != '—' && iadeTarihi.length >= 10) {
                       iadeTarihi = DateFormat('dd.MM.yyyy').format(DateTime.parse(iadeTarihi.substring(0,10)));
                     }
 
-                    String alindiMi = kayit['AlindiMi']?.toString() ?? '—';
+                    String alindiMi = kayit['Oalındımı']?.toString().toUpperCase() ?? '—';
 
                     // İade Edilmediyse İade Et butonu, edildiyse Tamamlandı ikonu
                     Widget actionButton;

@@ -1,12 +1,12 @@
 // lib/yabanci_roman_screen.dart
 import 'package:flutter/material.dart';
-import 'api_service.dart'; // DEĞİŞTİ
+import 'api_service.dart';
 import 'dart:convert';
 import 'add_edit_yabanci_roman_screen.dart';
 
 class YabanciRomanScreen extends StatefulWidget {
-  final ApiService apiService; // DEĞİŞTİ
-  const YabanciRomanScreen({super.key, required this.apiService}); // DEĞİŞTİ
+  final ApiService apiService;
+  const YabanciRomanScreen({super.key, required this.apiService});
 
   @override
   State<YabanciRomanScreen> createState() => _YabanciRomanScreenState();
@@ -43,38 +43,32 @@ class _YabanciRomanScreenState extends State<YabanciRomanScreen> {
     });
 
     try {
-      // API'den Yabancı Romanları çek
+      // Endpoint: '/yabanciroman' olarak güncellendi.
       final data = await widget.apiService.fetchData('/yabanciroman');
 
       setState(() {
-        _romanlar = data;
+        _romanlar = data.cast<Map<String, dynamic>>();
         _isLoading = false;
-        _filterRecords(); // Veri çekildikten sonra filtrele
+        _filterRecords();
       });
     } catch (e) {
       setState(() {
-        _errorMessage = 'Veri çekilirken hata oluştu: ${e.toString()}';
+        _errorMessage = 'Yabancı Romanlar çekilirken hata oluştu: ${e.toString()}';
         _isLoading = false;
-        debugPrint('YabanciRoman Hata: $_errorMessage');
       });
     }
   }
 
   // --- 2. KAYITLARI FİLTRELEME VE ARAMA ---
   void _filterRecords() {
-    final searchTerm = _searchController.text.toLowerCase().trim();
-    if (searchTerm.isEmpty) {
-      setState(() {
-        _filteredRomanlar = _romanlar;
-      });
-      return;
-    }
+    String searchTerm = _searchController.text.toLowerCase().trim();
 
     setState(() {
       _filteredRomanlar = _romanlar.where((roman) {
-        final ad = roman['KitapAdi']?.toString().toLowerCase() ?? '';
-        final yazar = roman['KitapYazar']?.toString().toLowerCase() ?? '';
-        final kitapNo = roman['KitapNo']?.toString().toLowerCase() ?? '';
+        // Sütun Adları: KitapAdi, KitapYazar, KitapNo
+        String ad = roman['KitapAdi']?.toString().toLowerCase() ?? '';
+        String yazar = roman['KitapYazar']?.toString().toLowerCase() ?? '';
+        String kitapNo = roman['KitapNo']?.toString().toLowerCase() ?? '';
 
         return ad.contains(searchTerm) ||
             yazar.contains(searchTerm) ||
@@ -89,16 +83,10 @@ class _YabanciRomanScreenState extends State<YabanciRomanScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Silme Onayı'),
-        content: Text('$id ID\'li yabancı romanı silmek istediğinizden emin misiniz?'),
+        content: Text('$id ID\'li Yabancı Romanı silmek istediğinizden emin misiniz?'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('İPTAL'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('SİL', style: TextStyle(color: Colors.red)),
-          ),
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('İPTAL')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('SİL', style: TextStyle(color: Colors.red))),
         ],
       ),
     ) ?? false;
@@ -106,14 +94,13 @@ class _YabanciRomanScreenState extends State<YabanciRomanScreen> {
     if (!confirm) return;
 
     try {
-      // API DELETE isteği
+      // Endpoint: '/yabanciroman' olarak güncellendi.
       await widget.apiService.deleteData('/yabanciroman/$id');
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$id ID\'li kayıt başarıyla silindi.')),
+          SnackBar(content: Text('Kayıt başarıyla silindi.')),
         );
-        _fetchRomans(); // Listeyi yeniden çek
+        _fetchRomans();
       }
     } catch (e) {
       if (mounted) {
@@ -129,14 +116,14 @@ class _YabanciRomanScreenState extends State<YabanciRomanScreen> {
     final result = await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => AddEditYabanciRomanScreen(
-          apiService: widget.apiService, // DEĞİŞTİ
+          apiService: widget.apiService,
           roman: roman,
         ),
       ),
     );
 
     if (result == true) {
-      _fetchRomans(); // Kayıt eklendiyse/güncellendiyse listeyi yenile
+      _fetchRomans();
     }
   }
 
@@ -144,12 +131,12 @@ class _YabanciRomanScreenState extends State<YabanciRomanScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Yabancı Roman İşlemleri'),
+        title: const Text('Yabancı Romanlar'),
         actions: [
           IconButton(
             icon: const Icon(Icons.add),
             onPressed: () => _navigateToAddEdit(),
-            tooltip: 'Yeni Yabancı Roman Ekle',
+            tooltip: 'Yeni Roman Ekle',
           ),
         ],
       ),
@@ -184,7 +171,7 @@ class _YabanciRomanScreenState extends State<YabanciRomanScreen> {
               Expanded(
                 child: Center(
                   child: Text(_searchController.text.isEmpty
-                      ? 'Henüz hiç yabancı roman kaydı yok.'
+                      ? 'Yabancı Roman kaydı bulunmamaktadır.'
                       : 'Arama sonuç vermedi.'),
                 ),
               )
@@ -195,17 +182,14 @@ class _YabanciRomanScreenState extends State<YabanciRomanScreen> {
                   itemCount: _filteredRomanlar.length,
                   itemBuilder: (context, index) {
                     final roman = _filteredRomanlar[index];
-                    // Veri tipleri ve null kontrolü API'den gelen JSON'a göre ayarlandı
+                    // SÜTUN ADLARI DOĞRULANDI
                     String ad = roman['KitapAdi']?.toString() ?? 'Bilinmiyor';
                     String yazar = roman['KitapYazar']?.toString() ?? 'Bilinmiyor';
                     String kitapNo = roman['KitapNo']?.toString() ?? '—';
                     dynamic id = roman['id'];
 
                     return Card(
-                      margin: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
+                      margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       child: ListTile(
                         leading: CircleAvatar(child: Text(kitapNo)),
                         title: Text(

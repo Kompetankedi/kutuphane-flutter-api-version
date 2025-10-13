@@ -40,7 +40,7 @@ class ApiService {
   }
 
   // GET (Okuma) Metodu
-  // Örnek: endpoint = '/trroman'
+  // Örnek: endpoint = '/trroman' veya '/odunc'
   Future<List<Map<String, dynamic>>> fetchData(String endpoint) async {
     await _loadSettings();
     final url = '$_baseUrl$endpoint';
@@ -48,10 +48,12 @@ class ApiService {
       final response = await http.get(Uri.parse(url));
 
       if (response.statusCode == 200) {
-        // Gelen JSON stringini List<dynamic>'e dönüştür
-        final List<dynamic> jsonList = json.decode(response.body);
-        // List<dynamic>'i List<Map<String, dynamic>>'e map'le
-        return jsonList.map((item) => item as Map<String, dynamic>).toList();
+        // UTF-8 kodlamasını kullanarak JSON'ı çöz
+        final String decodedBody = utf8.decode(response.bodyBytes);
+        final List<dynamic> jsonList = json.decode(decodedBody);
+
+        // List<Map<String, dynamic>> formatına dönüştür
+        return jsonList.cast<Map<String, dynamic>>();
       } else {
         throw Exception(
             'Veri çekme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
@@ -116,7 +118,7 @@ class ApiService {
       final response = await http.delete(Uri.parse(url));
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response.body; // Başarılı mesajı döndürür
+        return response.body;
       } else {
         throw Exception(
             'Kayıt silme hatası: Sunucu ${response.statusCode} döndürdü. Detay: ${response.body}');
